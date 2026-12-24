@@ -29,6 +29,33 @@ const parseFixtureProgram = (): TSESTree.Program =>
         sourceType: "module",
     }).ast;
 
+const lineOnlyDirectives = [
+    '/// <reference types="node" />',
+    '///<reference path="./globals.d.ts" />',
+    '/// <amd-module name="moduleName" />',
+    '/// <amd-dependency path="legacy/module" />',
+    "// @ts-check",
+    "// @ts-nocheck",
+    "/// @ts-nocheck",
+];
+
+const suppressionDirectives = [
+    "// @ts-expect-error",
+    "// @ts-ignore -- legacy typings",
+    "/// @ts-ignore",
+];
+
+const withStatement = (comment: string): string =>
+    [comment, "const value = 1;"].join("\n");
+
+/* Comments that only resemble a directive stay reportable and fixable. */
+const lookalikeComments = [
+    "/// plain text",
+    "/// <summary>text</summary>",
+    '// <reference types="node" />',
+    "// see @ts-nocheck",
+];
+
 const getNoSingleLineCommentRuleFromPlugin = (): NonNullable<
     (typeof plugin.rules)["no-single-line-comment"]
 > => {
@@ -119,6 +146,31 @@ ruleTester.run(
     getNoSingleLineCommentRuleFromPlugin(),
     {
         invalid: [
+            ...lookalikeComments.map((comment) => {
+                const output = withStatement(`/*${comment.slice(2)} */`);
+
+                return {
+                    code: withStatement(comment),
+                    errors: [
+                        {
+                            messageId: "forbidden" as const,
+                            suggestions: [
+                                {
+                                    messageId: "suggestConvertToBlock" as const,
+                                    output,
+                                },
+                            ],
+                        },
+                    ],
+                    output,
+                };
+            }),
+            ...suppressionDirectives.map((comment) => ({
+                code: withStatement(comment),
+                errors: [{ messageId: "forbidden" as const }],
+                options: [{ allowDirectiveComments: false }] as const,
+                output: null,
+            })),
             {
                 code: ["// explanation", "const value = 1;"].join("\n"),
                 errors: [
@@ -202,6 +254,13 @@ ruleTester.run(
             },
         ],
         valid: [
+            ...[...lineOnlyDirectives, ...suppressionDirectives].map(
+                (comment) => ({ code: withStatement(comment) })
+            ),
+            ...lineOnlyDirectives.map((comment) => ({
+                code: withStatement(comment),
+                options: [{ allowDirectiveComments: false }] as const,
+            })),
             {
                 code: ["/* explanation */", "const value = 1;"].join("\n"),
             },

@@ -11,6 +11,15 @@ This rule targets all line comments (`// ...`) in source files.
 This rule reports line comments unless they are directive comments that are
 explicitly allowed by configuration.
 
+The following TypeScript directives work only as line comments, so this rule
+never reports or fixes them, even when `allowDirectiveComments` is `false`:
+
+- `/// <reference ... />`
+- `/// <amd-module ... />`
+- `/// <amd-dependency ... />`
+- `// @ts-check`
+- `// @ts-nocheck`
+
 ## Why this rule exists
 
 Single-line comments are easy to accumulate as stale notes and are harder to
@@ -33,7 +42,9 @@ const value = 1;
 
 ## Behavior and migration notes
 
-This rule reports only and does not provide an autofix.
+This rule provides an autofix (and a matching suggestion) that converts a line
+comment to a block comment. Directive comments and comments containing `*/` are
+never autofixed.
 
 ### Options
 
@@ -54,7 +65,8 @@ Default:
 ```
 
 When `allowDirectiveComments` is `true`, comments such as
-`// eslint-disable-next-line ...` and `// @ts-expect-error` are allowed.
+`// eslint-disable-next-line ...`, `// @ts-expect-error`, and `// @ts-ignore`
+are allowed.
 
 ## Additional examples
 
