@@ -12,8 +12,16 @@ type Options = readonly [
     }>?,
 ];
 
+/*
+ * TypeScript reads these only from line comments, so they are never reported.
+ * Matched against the raw value: a triple-slash value starts with "/".
+ */
+const lineOnlyDirectivePattern =
+    /^(?:\/\s*<(?:amd-dependency|amd-module|reference)\s|\/?\s*@ts-(?:check|nocheck)\b)/v;
+
+/* Matched against the trimmed value; allowed by `allowDirectiveComments`. */
 const directiveCommentPattern =
-    /^(?:eslint(?:-|$)|global\s|exported\s|ts-(?:check|expect-error|ignore|nocheck))/v;
+    /^(?:eslint(?:-|$)|global\s|exported\s|ts-(?:check|expect-error|ignore|nocheck)|\/?\s*@ts-(?:expect-error|ignore))/v;
 
 const isDirectiveComment = (commentText: string): boolean =>
     directiveCommentPattern.test(commentText.trimStart());
@@ -43,6 +51,10 @@ const rule: ReturnType<typeof ruleCreator<Options, MessageIds>> = ruleCreator<
         return {
             Program: () => {
                 for (const comment of context.sourceCode.getAllComments()) {
+                    if (lineOnlyDirectivePattern.test(comment.value)) {
+                        continue;
+                    }
+
                     const isDirective = isDirectiveComment(comment.value);
                     if (
                         comment.type === AST_TOKEN_TYPES.Line &&
