@@ -12,10 +12,22 @@ type Options = readonly [
     }>?,
 ];
 
+/*
+ * TypeScript lowercases these pragma names and reads them only from line
+ * comments. A third slash must immediately follow the two removed by ESLint.
+ */
+const lineOnlyDirectivePattern =
+    /^(?:\/\s*<(?:amd-dependency|amd-module|reference)\s.*\/>|\/?\s*@ts-(?:check|nocheck)(?:[\s:]|$))/iv;
+
+/* The TypeScript scanner matches suppression directives case-sensitively. */
+const suppressionPattern = /^\/?\s*@ts-(?:expect-error|ignore)/v;
+
+/* Matched against the trimmed value; allowed by `allowDirectiveComments`. */
 const directiveCommentPattern =
     /^(?:eslint(?:-|$)|global\s|exported\s|ts-(?:check|expect-error|ignore|nocheck))/v;
 
 const isDirectiveComment = (commentText: string): boolean =>
+    suppressionPattern.test(commentText) ||
     directiveCommentPattern.test(commentText.trimStart());
 
 const createConvertToBlockSuggestionFix = (
@@ -43,6 +55,10 @@ const rule: ReturnType<typeof ruleCreator<Options, MessageIds>> = ruleCreator<
         return {
             Program: () => {
                 for (const comment of context.sourceCode.getAllComments()) {
+                    if (lineOnlyDirectivePattern.test(comment.value)) {
+                        continue;
+                    }
+
                     const isDirective = isDirectiveComment(comment.value);
                     if (
                         comment.type === AST_TOKEN_TYPES.Line &&
