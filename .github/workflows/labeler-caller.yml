@@ -2,40 +2,60 @@
 
 name: "Label Pull Requests"
 
-run-name: >-
-    ${{
-        github.event_name == 'pull_request_target' &&
-        format('Label Pull Requests #{0}', github.event.pull_request.number) ||
-        format('Label Pull Requests {0}', github.ref_name || github.run_id)
-    }}
+run-name: "Label Pull Requests for CI run ${{ github.event.workflow_run.id }}"
 
 concurrency:
-    group: >-
-        labeler-${{ github.workflow }}-${{
-            github.event.pull_request.number ||
-            github.sha ||
-            github.ref ||
-            github.run_id
-        }}
+    group: "labeler-${{ github.workflow }}-${{ github.event.workflow_run.id }}"
     cancel-in-progress: true
 
 on:
-    pull_request_target:
-        branches:
-            - "main"
-            - "master"
+    workflow_run:
+        workflows:
+            - "Continuous Integration"
         types:
-            - "opened"
-            - "edited"
-            - "reopened"
-            - "synchronize"
+            - "requested"
 
 permissions: {}
 
 jobs:
     labeler:
         name: "Label Pull Requests"
+        if: >-
+            github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.path == '.github/workflows/ci.yml'
+        runs-on: "ubuntu-latest"
+        timeout-minutes: 15
         permissions:
             contents: "read"
             pull-requests: "write"
-        uses: "Nick2bad4u/workflow-templates/.github/workflows/reusable-labeler.yml@main"
+        # Keep this job metadata-only. Never check out PR code or download CI artifacts.
+        steps:
+            - name: "Harden runner"
+              uses: "step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1" # v2.21.1
+              with:
+                  egress-policy: "audit"
+
+            # Fork runs can have an empty workflow_run.pull_requests array.
+            - name: "Find open pull requests matching the CI head"
+              id: "prs"
+              shell: "bash"
+              env:
+                  GH_TOKEN: "${{ github.token }}"
+              run: |
+                  {
+                    echo 'numbers<<EOF'
+                    gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" |
+                      jq -r --slurpfile event "$GITHUB_EVENT_PATH" '
+                        $event[0].workflow_run as $ci | .[]
+                        | select(.base.ref == "main" or .base.ref == "master")
+                        | select(.head.repo.id != null and .head.repo.id == $ci.head_repository.id)
+                        | select(.head.ref == $ci.head_branch and .head.sha == $ci.head_sha)
+                        | .number'
+                    echo 'EOF'
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: "Apply labels"
+              if: "steps.prs.outputs.numbers != ''"
+              uses: "actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13" # v7.0.0
+              with:
+                  pr-number: "${{ steps.prs.outputs.numbers }}"
+                  sync-labels: true
