@@ -34,9 +34,15 @@ const lineOnlyDirectives = [
     '///<reference path="./globals.d.ts" />',
     '/// <amd-module name="moduleName" />',
     '/// <amd-dependency path="legacy/module" />',
+    '/// <Reference path="./globals.d.ts" />',
+    '/// <AMD-Module name="moduleName" />',
+    '/// <AMD-Dependency path="legacy/module" />',
     "// @ts-check",
     "// @ts-nocheck",
     "/// @ts-nocheck",
+    "// @TS-CHECK",
+    "/// @Ts-NoCheck: generated",
+    "// @ts-check with a reason",
 ];
 
 const suppressionDirectives = [
@@ -54,6 +60,12 @@ const lookalikeComments = [
     "/// <summary>text</summary>",
     '// <reference types="node" />',
     "// see @ts-nocheck",
+    "/// <reference this file later",
+    "// @ts-check-in",
+    "// @ts-nocheck.js",
+    "// / @ts-ignore",
+    "// @TS-IGNORE",
+    "// @TS-EXPECT-ERROR",
 ];
 
 const getNoSingleLineCommentRuleFromPlugin = (): NonNullable<

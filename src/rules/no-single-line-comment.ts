@@ -13,17 +13,21 @@ type Options = readonly [
 ];
 
 /*
- * TypeScript reads these only from line comments, so they are never reported.
- * Matched against the raw value: a triple-slash value starts with "/".
+ * TypeScript lowercases these pragma names and reads them only from line
+ * comments. A third slash must immediately follow the two removed by ESLint.
  */
 const lineOnlyDirectivePattern =
-    /^(?:\/\s*<(?:amd-dependency|amd-module|reference)\s|\/?\s*@ts-(?:check|nocheck)\b)/v;
+    /^(?:\/\s*<(?:amd-dependency|amd-module|reference)\s.*\/>|\/?\s*@ts-(?:check|nocheck)(?:[\s:]|$))/iv;
+
+/* The TypeScript scanner matches suppression directives case-sensitively. */
+const suppressionPattern = /^\/?\s*@ts-(?:expect-error|ignore)/v;
 
 /* Matched against the trimmed value; allowed by `allowDirectiveComments`. */
 const directiveCommentPattern =
-    /^(?:eslint(?:-|$)|global\s|exported\s|ts-(?:check|expect-error|ignore|nocheck)|\/?\s*@ts-(?:expect-error|ignore))/v;
+    /^(?:eslint(?:-|$)|global\s|exported\s|ts-(?:check|expect-error|ignore|nocheck))/v;
 
 const isDirectiveComment = (commentText: string): boolean =>
+    suppressionPattern.test(commentText) ||
     directiveCommentPattern.test(commentText.trimStart());
 
 const createConvertToBlockSuggestionFix = (

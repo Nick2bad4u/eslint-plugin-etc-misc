@@ -8,8 +8,9 @@ This rule targets all line comments (`// ...`) in source files.
 
 ## What this rule reports
 
-This rule reports line comments unless they are directive comments that are
-explicitly allowed by configuration.
+This rule reports ordinary line comments. The `allowDirectiveComments` option
+controls whether the rule also reports lint directives and TypeScript error
+suppressions.
 
 The following TypeScript directives work only as line comments, so this rule
 never reports or fixes them, even when `allowDirectiveComments` is `false`:
@@ -19,6 +20,10 @@ never reports or fixes them, even when `allowDirectiveComments` is `false`:
 - `/// <amd-dependency ... />`
 - `// @ts-check`
 - `// @ts-nocheck`
+
+TypeScript treats these pragma names as case-insensitive. For example,
+`// @TS-CHECK` and `/// <Reference path="./globals.d.ts" />` are preserved.
+Ordinary comments such as `// @ts-check-in` are still reported.
 
 ## Why this rule exists
 
@@ -66,7 +71,9 @@ Default:
 
 When `allowDirectiveComments` is `true`, comments such as
 `// eslint-disable-next-line ...`, `// @ts-expect-error`, and `// @ts-ignore`
-are allowed.
+are allowed. When it is `false`, the rule reports them without offering a fix
+or suggestion. TypeScript matches the two suppression directives
+case-sensitively.
 
 ## Additional examples
 
