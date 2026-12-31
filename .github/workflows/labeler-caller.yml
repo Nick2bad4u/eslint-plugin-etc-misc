@@ -12,6 +12,9 @@ on:
     workflow_run:
         workflows:
             - "Continuous Integration"
+        # Match arbitrary contributor branches, excluding synthetic merge queues.
+        branches-ignore:
+            - "gh-readonly-queue/**"
         types:
             - "requested"
 
